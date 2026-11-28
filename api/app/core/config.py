@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -5,7 +6,6 @@ from langchain.embeddings import init_embeddings
 from langchain_core.embeddings import Embeddings
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from qdrant_client import QdrantClient
-
 
 # api/.env
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     embed_provider: str = "ollama"
     embed_model: str = "nomic-embed-text:latest"
     embed_dim: int = 768
+    embed_api_key: str = ""
 
     # Indexing
     chunk_size: int = 600
@@ -51,6 +52,10 @@ class Settings(BaseSettings):
     collection_name: str = "shop_handbook"
     qdrant_path: str = "./vector_stores"
     qdrant_url: str | None = None
+    qdrant_api_key: str = ""
+
+    # Memory
+    memory_path: str = "memory.db"
 
     # Prompts
     system_prompt_version: str = "v1"
@@ -61,12 +66,26 @@ def get_settings() -> Settings:
     return Settings()
 
 def get_embeddings(settings: Settings) -> Embeddings:
+    options: dict[str, str | int] = {}
+    if settings.embed_api_key:
+        options["api_key"] = settings.embed_api_key
+    if settings.embed_provider == "google_genai":
+        options["output_dimensionality"] = settings.embed_dim
+
     return init_embeddings(
         model=settings.embed_model,
         provider=settings.embed_provider,
+        **options,
     )
 
 def get_qdrant_client(settings: Settings) -> QdrantClient:
     if settings.qdrant_url:
-        return QdrantClient(url=settings.qdrant_url)
+        return QdrantClient(
+            url=settings.qdrant_url,
+            api_key=settings.qdrant_api_key or None,
+        )
+    if os.getenv("VERCEL") == "1":
+        raise RuntimeError(
+            "RAG_QDRANT_URL must point to a hosted Qdrant instance on Vercel."
+        )
     return QdrantClient(path=settings.qdrant_path)

@@ -9,6 +9,7 @@ A FastAPI app serves `ClauseAgent`, a LangChain tool-calling agent. The agent ha
 - [Tech stack](#tech-stack)
 - [Project structure](#project-structure)
 - [Getting started](#getting-started)
+- [Deploy to Vercel](#deploy-to-vercel)
 - [Ingest the handbook](#ingest-the-handbook)
 - [Run the API](#run-the-api)
 - [API reference](#api-reference)
@@ -191,7 +192,7 @@ curl -X POST http://127.0.0.1:8000/ask \
 
 For a greeting or small talk, the agent answers without searching, so `tool_calls`, `sources` and `searches` are empty. When the handbook doesn't cover a question, the answer is: *"I don't know. Our support team can help on live chat or at help@shop.com."*
 
-> **Note:** `/ask` currently passes only `question` to the agent, so any `thread_id` you send is ignored. Every request starts a new conversation, and the response returns the new `thread_id`. Multi-turn memory works inside `ClauseAgent.ask(question, thread_id)`, but the endpoint and the CLI don't forward the ID yet.
+Send the `thread_id` from a previous response to continue that conversation. If omitted, the API creates a new conversation.
 
 ## Chat from the terminal
 
@@ -211,6 +212,39 @@ AI: Yes, cash on delivery is available for orders up to …
 Press `Ctrl+C` or `Ctrl+D` to quit.
 
 > **Note:** embedded Qdrant (`RAG_QDRANT_PATH`) can be opened by only one process at a time. Stop the API before you run the CLI, ingestion or evals, or point `RAG_QDRANT_URL` at a Qdrant server.
+
+## Deploy to Vercel
+
+Vercel deploys the FastAPI backend as a Python Function. The `tool.vercel.entrypoint` setting is already configured in `pyproject.toml`.
+
+1. Import the Git repository into Vercel and set **Root Directory** to `api/`.
+2. Create a hosted Qdrant collection. Vercel instances cannot use the local `vector_stores/` directory. Configure the hosted model and Qdrant credentials in your local `api/.env`, then run the ingestion command below once to populate the hosted collection:
+
+   ```bash
+   uv run python -m app.services.ingestion
+   ```
+
+   For example, use the same Google embedding settings locally and in Vercel: `RAG_EMBED_PROVIDER=google_genai`, `RAG_EMBED_MODEL=gemini-embedding-001`, and `RAG_EMBED_DIM=768`. Ingestion and runtime must use identical embedding provider, model, and dimensions.
+3. Add these environment variables in Vercel (**Project Settings → Environment Variables**):
+
+   | Variable | Value |
+   | --- | --- |
+   | `RAG_CHAT_PROVIDER` | `google_genai` (or another hosted provider) |
+   | `RAG_CHAT_MODEL` | A tool-calling-capable model |
+   | `RAG_CHAT_API_KEY` | Secret key for the chat provider |
+   | `RAG_EMBED_PROVIDER` | `google_genai` (or another reachable provider) |
+   | `RAG_EMBED_MODEL` | Same model used to build the collection |
+   | `RAG_EMBED_DIM` | Same vector dimension used to build the collection |
+   | `RAG_EMBED_API_KEY` | Secret key for the embedding provider |
+   | `RAG_QDRANT_URL` | Hosted Qdrant cluster URL |
+   | `RAG_QDRANT_API_KEY` | Hosted Qdrant API key |
+   | `RAG_SYSTEM_PROMPT_VERSION` | `v3` |
+   | `RAG_MEMORY_PATH` | `/tmp/clause-memory.db` |
+
+   Set any additional non-secret `RAG_` settings needed to match the collection. Never use Ollama or a local Qdrant path for a Vercel deployment.
+4. Deploy. The health endpoint is `/`; the chat endpoint is `POST /ask`.
+
+Vercel's filesystem is ephemeral. SQLite memory at `/tmp/clause-memory.db` is available only within an individual warm function instance and can be lost on a cold start; use a hosted checkpoint database if conversations must persist reliably. This repository's `web/` directory is only a placeholder, so this deploys the API and does not provide a frontend.
 
 ## Agent internals
 

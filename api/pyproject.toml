@@ -11,7 +11,7 @@ dependencies = [
     "fastapi[standard]>=0.162.3",
     "fastembed>=0.7.4",
     "google-genai>=3.3.0",
-    "langchain>=1.4.9",
+    "langchain[mcp]>=1.4.9",
     "langchain-community>=0.4.2",
     "langchain-core>=1.7.6",
     "langchain-google-genai>=4.4.3",
@@ -31,6 +31,9 @@ dependencies = [
 constraint-dependencies = [
     "onnxruntime<1.24; sys_platform == 'darwin' and platform_machine == 'x86_64'",
 ]
+
+[tool.vercel]
+entrypoint = "app.main:app"
 
 [dependency-groups]
 dev = [

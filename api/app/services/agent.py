@@ -14,12 +14,13 @@ from app.tools.knowledge.handbook import file_search
 from app.middleware.stacks import default_stack
 
 
-conn = sqlite3.connect("memory.db", check_same_thread=False)
+settings = get_settings()
+conn = sqlite3.connect(settings.memory_path, check_same_thread=False)
 checkpointer = SqliteSaver(conn)
 
 class ClauseAgent:
     def __init__(self):
-        self.settings = get_settings()
+        self.settings = settings
         self.store = get_vector_store(settings=self.settings)
 
         self.agent = create_agent(
