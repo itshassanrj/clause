@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 authors = [
-    { name = "Rizwan", email = "rizwanse66@gmail.com" }
+    { name = "Hassan RJ", email = "hassanrj007@gmail.com" }
 ]
 requires-python = ">=3.13"
 dependencies = [
@@ -30,4 +30,11 @@ dependencies = [
 # onnxruntime dropped Intel-macOS wheels after 1.23.2 (needed by fastembed)
 constraint-dependencies = [
     "onnxruntime<1.24; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+]
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
 ]

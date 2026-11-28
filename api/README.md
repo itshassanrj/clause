@@ -322,3 +322,6 @@ All settings are read from `api/.env`, and each one needs the `RAG_` prefix. The
 | `RAG_EMBED_DIM is 768, but … returns N dimensions`         | Set `RAG_EMBED_DIM` to N, then re-ingest                            |
 | The agent ignores the handbook or answers off-script       | Check that `RAG_SYSTEM_PROMPT_VERSION=v3`, because `v1` is empty    |
 | Connection refused on `localhost:11434`                    | Start Ollama (`ollama serve`) and pull the models                   |
+#   c l a u s e n e w  
+ #   c l a u s e  
+ 
