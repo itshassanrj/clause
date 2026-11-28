@@ -6,14 +6,18 @@
 # Python
 __pycache__/
 *.py[oc]
+*.tsbuildinfo
 .ipynb_checkpoints/
 
 # Secrets
 .env
+.env.*
+!.env.example
 
 # Node (web)
 node_modules/
 .next/
+.vercel/
 
 # Local experiments (Jupyter notebooks, scratch code)
 /notebooks/

@@ -3,11 +3,16 @@ from pathlib import Path
 # from pypdf import PdfReader
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_core.documents import Document
+from langchain_qdrant import FastEmbedSparse, QdrantVectorStore, RetrievalMode
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_qdrant import QdrantVectorStore, RetrievalMode, FastEmbedSparse
-from qdrant_client.models import Distance, VectorParams, SparseVectorParams
+from qdrant_client.models import Distance, SparseVectorParams, VectorParams
 
-from app.core.config import get_embeddings, get_qdrant_client, get_settings
+from app.core.config import (
+    get_embeddings,
+    get_fastembed_cache_dir,
+    get_qdrant_client,
+    get_settings,
+)
 from app.rag.cleaning import remove_internal
 
 
@@ -62,7 +67,10 @@ def ingest(path: str | None = None) -> int:
             client=client,
             collection_name=settings.collection_name,
             embedding=embed,
-            sparse_embedding=FastEmbedSparse(model_name="Qdrant/bm25"),
+            sparse_embedding=FastEmbedSparse(
+                model_name="Qdrant/bm25",
+                cache_dir=get_fastembed_cache_dir(settings),
+            ),
             retrieval_mode=RetrievalMode.HYBRID,
             vector_name="dense",
             sparse_vector_name="sparse"

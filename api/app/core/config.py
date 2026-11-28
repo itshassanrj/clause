@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     chat_model: str = "gemma3:1b"
     chat_temperature: float = 0.1
     chat_api_key: str = ""
+    api_key: str = ""
 
     # Embeddings
     embed_provider: str = "ollama"
@@ -56,6 +57,8 @@ class Settings(BaseSettings):
 
     # Memory
     memory_path: str = "memory.db"
+    checkpoint_database_url: str | None = None
+    fastembed_cache_dir: str | None = None
 
     # Prompts
     system_prompt_version: str = "v1"
@@ -77,6 +80,15 @@ def get_embeddings(settings: Settings) -> Embeddings:
         provider=settings.embed_provider,
         **options,
     )
+
+
+def get_fastembed_cache_dir(settings: Settings) -> str | None:
+    if settings.fastembed_cache_dir:
+        return settings.fastembed_cache_dir
+    if os.getenv("VERCEL") == "1":
+        return "/tmp/fastembed_cache"
+    return None
+
 
 def get_qdrant_client(settings: Settings) -> QdrantClient:
     if settings.qdrant_url:

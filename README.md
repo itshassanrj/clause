@@ -10,7 +10,7 @@ Clause answers only from what the handbook says. Every reply comes with the sear
 - **Hybrid retrieval.** Qdrant combines dense embeddings (`nomic-embed-text`) with sparse BM25 vectors, so it catches both meaning ("send it back" ≈ "return policy") and exact terms (prices, day counts).
 - **Grounded answers with sources.** Each response includes the tool calls and the source file, page and score of every chunk the agent read.
 - **Staff-only content is never indexed.** Ingestion removes the handbook's `Internal:` sections before chunking, so the agent can't retrieve them.
-- **Conversation memory.** Conversations are checkpointed to SQLite and identified by a `thread_id`. Long histories are summarized automatically. `/ask` accepts a `thread_id` so clients can continue a conversation.
+- **Conversation memory.** Local conversations use SQLite; production deployments can use PostgreSQL. Long histories are summarized automatically, and `/ask` accepts a `thread_id` so clients can continue a conversation.
 - **Guardrails through middleware.** The stack caps model and tool calls per question, trims old tool output and summarizes long conversations.
 - **Versioned prompts.** System prompts live in `app/prompts/` as Markdown files, and you choose one with a setting.
 - **Evals.** A golden test set measures retrieval hit rate, answer correctness, refusals and leaks of staff-only information.
@@ -136,7 +136,7 @@ Code: [`run.py`](api/evals/run.py)
 |---------------|---------------------------------------------------------------|
 | API           | FastAPI                                                       |
 | Agent         | LangChain `create_agent` + agent middleware                   |
-| Memory        | LangGraph `SqliteSaver` checkpointer                          |
+| Memory        | LangGraph SQLite locally; PostgreSQL for Vercel deployments  |
 | Chat model    | Ollama (local) or Google Gemini through `init_chat_model`     |
 | Embeddings    | Ollama `nomic-embed-text` (dense) + FastEmbed BM25 (sparse)   |
 | Vector store  | Qdrant (embedded on disk, or a server)                        |
@@ -148,7 +148,7 @@ Code: [`run.py`](api/evals/run.py)
 | Folder        | What it holds                                                          |
 |---------------|------------------------------------------------------------------------|
 | `api/`        | FastAPI backend: agent, RAG tool, middleware, prompts, evals and CLI   |
-| `web/`        | Frontend (coming soon)                                                 |
+| `web/`        | Next.js customer-support chat frontend                                 |
 | `notebooks/`  | Step-by-step learning notebooks (local only, not tracked)              |
 | `playground/` | Standalone RAG experiments (local only, not tracked)                   |
 
@@ -177,5 +177,6 @@ Open http://127.0.0.1:8000/docs and try `POST /ask`, or chat from the terminal w
 
 > **Note:** embedded Qdrant can be opened by only one process at a time. Stop the API before you run the CLI, ingestion or evals.
 
-See [`api/README.md`](api/README.md) for the endpoint reference, configuration, evals and the project structure.
-For Vercel deployment instructions, see the [API deployment guide](api/README.md#deploy-to-vercel).
+To run the frontend, open a second terminal in `web/`, copy `.env.example` to `.env.local`, then run `npm ci` and `npm run dev`. See [`web/README.md`](web/README.md) for details.
+
+For production deployment, deploy the API and frontend as separate Vercel projects. See the [API deployment guide](api/README.md#deploy-to-vercel) and [frontend guide](web/README.md#deploy-to-vercel).

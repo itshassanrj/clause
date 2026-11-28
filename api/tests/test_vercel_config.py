@@ -2,7 +2,13 @@ from unittest.mock import Mock
 
 import pytest
 
-from app.core.config import Settings, get_embeddings, get_qdrant_client
+from app.core.config import (
+    Settings,
+    get_embeddings,
+    get_fastembed_cache_dir,
+    get_qdrant_client,
+)
+from app.services.agent import ClauseAgent
 
 
 def test_vercel_requires_hosted_qdrant(monkeypatch):
@@ -10,6 +16,12 @@ def test_vercel_requires_hosted_qdrant(monkeypatch):
 
     with pytest.raises(RuntimeError, match="RAG_QDRANT_URL"):
         get_qdrant_client(Settings(_env_file=None))
+
+
+def test_fastembed_cache_uses_writable_vercel_tmp(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+
+    assert get_fastembed_cache_dir(Settings(_env_file=None)) == "/tmp/fastembed_cache"
 
 
 def test_qdrant_cloud_api_key_is_used(monkeypatch):
@@ -48,3 +60,14 @@ def test_google_embedding_uses_configured_key_and_dimension(monkeypatch):
         api_key="test-key",
         output_dimensionality=768,
     )
+
+
+def test_vercel_requires_durable_checkpoint_database(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setattr(
+        "app.services.agent.get_settings",
+        lambda: Settings(_env_file=None),
+    )
+
+    with pytest.raises(RuntimeError, match="RAG_CHECKPOINT_DATABASE_URL"):
+        ClauseAgent()

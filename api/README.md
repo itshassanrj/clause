@@ -24,7 +24,7 @@ A FastAPI app serves `ClauseAgent`, a LangChain tool-calling agent. The agent ha
 
 - **FastAPI**: HTTP API and interactive docs
 - **LangChain**: `create_agent`, agent middleware, `init_chat_model` and `init_embeddings`
-- **LangGraph checkpoint (SQLite)**: per-thread conversation memory
+- **LangGraph checkpoints**: SQLite locally and PostgreSQL for durable production memory
 - **Ollama**: local chat model and dense embeddings (`nomic-embed-text`, 768-dim)
 - **Google Gemini** (optional): hosted chat model through `langchain-google-genai`
 - **FastEmbed**: sparse BM25 embeddings (`Qdrant/bm25`)
@@ -159,6 +159,7 @@ One `ClauseAgent` is created when the app starts (FastAPI lifespan). Every reque
 | `thread_id` | string \| null  | no       | Conversation ID. See the note below.                        |
 
 Unknown fields are rejected with `422`, because every schema uses `extra="forbid"`.
+When `RAG_API_KEY` is configured, send it as an `Authorization: Bearer <key>` header. This is required on Vercel; local development can leave the key unset.
 
 ```bash
 curl -X POST http://127.0.0.1:8000/ask \
@@ -217,7 +218,7 @@ Press `Ctrl+C` or `Ctrl+D` to quit.
 
 Vercel deploys the FastAPI backend as a Python Function. The `tool.vercel.entrypoint` setting is already configured in `pyproject.toml`.
 
-1. Import the Git repository into Vercel and set **Root Directory** to `api/`.
+1. Import the Git repository as a Vercel project and set **Root Directory** to `api/`.
 2. Create a hosted Qdrant collection. Vercel instances cannot use the local `vector_stores/` directory. Configure the hosted model and Qdrant credentials in your local `api/.env`, then run the ingestion command below once to populate the hosted collection:
 
    ```bash
@@ -232,19 +233,20 @@ Vercel deploys the FastAPI backend as a Python Function. The `tool.vercel.entryp
    | `RAG_CHAT_PROVIDER` | `google_genai` (or another hosted provider) |
    | `RAG_CHAT_MODEL` | A tool-calling-capable model |
    | `RAG_CHAT_API_KEY` | Secret key for the chat provider |
+   | `RAG_API_KEY` | Long random secret shared with the frontend's server-side proxy |
    | `RAG_EMBED_PROVIDER` | `google_genai` (or another reachable provider) |
    | `RAG_EMBED_MODEL` | Same model used to build the collection |
    | `RAG_EMBED_DIM` | Same vector dimension used to build the collection |
    | `RAG_EMBED_API_KEY` | Secret key for the embedding provider |
    | `RAG_QDRANT_URL` | Hosted Qdrant cluster URL |
    | `RAG_QDRANT_API_KEY` | Hosted Qdrant API key |
+   | `RAG_CHECKPOINT_DATABASE_URL` | Hosted PostgreSQL connection URL |
    | `RAG_SYSTEM_PROMPT_VERSION` | `v3` |
-   | `RAG_MEMORY_PATH` | `/tmp/clause-memory.db` |
 
    Set any additional non-secret `RAG_` settings needed to match the collection. Never use Ollama or a local Qdrant path for a Vercel deployment.
 4. Deploy. The health endpoint is `/`; the chat endpoint is `POST /ask`.
 
-Vercel's filesystem is ephemeral. SQLite memory at `/tmp/clause-memory.db` is available only within an individual warm function instance and can be lost on a cold start; use a hosted checkpoint database if conversations must persist reliably. This repository's `web/` directory is only a placeholder, so this deploys the API and does not provide a frontend.
+Vercel's filesystem is ephemeral, so the API requires hosted PostgreSQL for conversation checkpoints. The sparse FastEmbed model cache defaults to `/tmp/fastembed_cache` on Vercel and may need to download again after a cold start. The API's bearer key is required on Vercel; the frontend's server-side proxy sends it without exposing it in browser code. Deploy the frontend separately from [`web/README.md`](../web/README.md).
 
 ## Agent internals
 
@@ -271,7 +273,7 @@ Defined in [`app/middleware/stacks.py`](app/middleware/stacks.py):
 
 ### Memory
 
-A LangGraph `SqliteSaver` stores conversation state in `memory.db`, in the folder you run the app from (normally `api/`). Each conversation is keyed by its `thread_id`. The file is git-ignored. Delete it to clear all conversations.
+Locally, LangGraph's `SqliteSaver` stores conversation state in `memory.db` (or `RAG_MEMORY_PATH`). Each conversation is keyed by its `thread_id`; the file is git-ignored. On Vercel, configure `RAG_CHECKPOINT_DATABASE_URL` to use LangGraph's PostgreSQL saver. Local SQLite is deliberately rejected on Vercel because serverless filesystems are ephemeral.
 
 ## Prompts
 
@@ -327,6 +329,7 @@ All settings are read from `api/.env`, and each one needs the `RAG_` prefix. The
 | `RAG_CHAT_MODEL`             | `gemma3:1b`               | Chat model name                                    |
 | `RAG_CHAT_TEMPERATURE`       | `0.1`                     | Sampling temperature (not yet passed to the model) |
 | `RAG_CHAT_API_KEY`           | *(empty)*                 | API key for hosted providers                       |
+| `RAG_API_KEY`                 | *(empty)*                 | Bearer key required by `/ask` on Vercel             |
 | `RAG_EMBED_PROVIDER`         | `ollama`                  | Dense embedding provider                           |
 | `RAG_EMBED_MODEL`            | `nomic-embed-text:latest` | Dense embedding model                              |
 | `RAG_EMBED_DIM`              | `768`                     | Must match the embedding model's output size       |
@@ -341,6 +344,10 @@ All settings are read from `api/.env`, and each one needs the `RAG_` prefix. The
 | `RAG_COLLECTION_NAME`        | `shop_handbook`           | Qdrant collection                                  |
 | `RAG_QDRANT_PATH`            | `./vector_stores`         | Embedded Qdrant storage                            |
 | `RAG_QDRANT_URL`             | *(unset)*                 | Qdrant server URL (overrides the path)             |
+| `RAG_QDRANT_API_KEY`          | *(empty)*                 | Hosted Qdrant API key                               |
+| `RAG_CHECKPOINT_DATABASE_URL` | *(unset)*                 | PostgreSQL checkpoint database; required on Vercel  |
+| `RAG_MEMORY_PATH`             | `memory.db`               | SQLite file path for local conversations            |
+| `RAG_FASTEMBED_CACHE_DIR`     | *(automatic)*             | Sparse model cache directory; uses `/tmp` on Vercel  |
 | `RAG_SYSTEM_PROMPT_VERSION`  | `v1`                      | System prompt version. Use `v3`.                   |
 
 **Switching providers.** Install the provider's LangChain package, then set `RAG_CHAT_PROVIDER`, `RAG_CHAT_MODEL` and `RAG_CHAT_API_KEY`. `langchain-google-genai` (`google_genai`) and `langchain-ollama` (`ollama`) are already installed. The model must support tool calling.
